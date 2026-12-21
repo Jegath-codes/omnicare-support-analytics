@@ -1,0 +1,680 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>OmniCare Hub | Retail Support & Operations Analytics</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <style>
+    @keyframes fadeSlideUp {
+      from { opacity: 0; transform: translateY(18px) scale(0.98); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    @keyframes floatSlow {
+      0%, 100% { transform: translateY(0px); }
+      50% { transform: translateY(-4px); }
+    }
+    @keyframes auroraMove {
+      0%, 100% { transform: translate(0, 0) scale(1); }
+      50% { transform: translate(25px, -15px) scale(1.08); }
+    }
+    @keyframes toastIn {
+      from { opacity: 0; transform: translateY(20px) scale(0.95); }
+      to { opacity: 1; transform: translateY(0) scale(1); }
+    }
+    .anim-up { animation: fadeSlideUp 0.55s cubic-bezier(0.16, 1, 0.3, 1) both; }
+    .delay-1 { animation-delay: 0.06s; }
+    .delay-2 { animation-delay: 0.12s; }
+    .delay-3 { animation-delay: 0.18s; }
+    .delay-4 { animation-delay: 0.24s; }
+    .delay-5 { animation-delay: 0.30s; }
+    .float-logo { animation: floatSlow 3.5s ease-in-out infinite; }
+    .aurora-blob { animation: auroraMove 9s ease-in-out infinite; }
+    .toast-anim { animation: toastIn 0.3s ease-out forwards; }
+    .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(148, 163, 184, 0.16);
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1), border-color 0.28s ease, box-shadow 0.28s ease;
+    }
+    .glass-card:hover {
+      transform: translateY(-3px);
+      border-color: rgba(56, 189, 248, 0.35);
+      box-shadow: 0 12px 32px -10px rgba(56, 189, 248, 0.18);
+    }
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-thumb { background: rgba(100, 116, 139, 0.45); border-radius: 999px; }
+  </style>
+</head>
+<body class="bg-slate-950 text-slate-100 min-h-screen font-sans relative overflow-x-hidden selection:bg-cyan-500/30">
+
+  <!-- 👇 ONLY EDIT THIS LINE: PASTE YOUR SUPABASE API KEY BELOW 👇 -->
+  <script>
+    const SUPABASE_URL = "https://lkkkcnhwsropqzjshfjs.supabase.co";
+    const SUPABASE_KEY = "sb_publishable_KGFo_ZN4j7JvGdeiqrCjkQ_0nFkqOy9";
+  </script>
+  <!-- 👆 STOP EDITING HERE — REST IS AUTOMATIC 👆 -->
+
+  <!-- Animated Ambient Aurora Background -->
+  <div class="fixed inset-0 pointer-events-none overflow-hidden -z-10">
+    <div class="aurora-blob absolute -top-32 -left-24 w-96 h-96 bg-indigo-600/25 rounded-full blur-3xl"></div>
+    <div class="aurora-blob absolute top-1/3 -right-24 w-96 h-96 bg-cyan-500/20 rounded-full blur-3xl" style="animation-delay: -4s;"></div>
+    <div class="aurora-blob absolute -bottom-32 left-1/3 w-96 h-96 bg-emerald-500/15 rounded-full blur-3xl" style="animation-delay: -7s;"></div>
+  </div>
+
+  <!-- Sticky Glass Header -->
+  <header class="sticky top-0 z-30 bg-slate-950/80 backdrop-blur-xl border-b border-white/10">
+    <div class="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <!-- Custom Animated SVG Brand Logo -->
+      <div class="flex items-center gap-3">
+        <div class="relative w-11 h-11 flex items-center justify-center float-logo">
+          <div class="absolute inset-0 rounded-2xl bg-gradient-to-tr from-indigo-500 via-cyan-400 to-emerald-400 opacity-75 blur-sm animate-pulse"></div>
+          <div class="relative w-11 h-11 rounded-2xl bg-slate-900 border border-white/20 flex items-center justify-center shadow-2xl">
+            <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke-width="2">
+              <path d="M4 13v-1a8 8 0 0 1 16 0v1" stroke="#818cf8" stroke-linecap="round"/>
+              <rect x="2" y="13" width="3.5" height="5" rx="1.5" fill="#22d3ee"/>
+              <rect x="18.5" y="13" width="3.5" height="5" rx="1.5" fill="#34d399"/>
+              <path d="M7.5 15.5l2-3 2.3 3.8 2-2.4 2.7 1.6" stroke="#ffffff" stroke-linecap="round" stroke-linejoin="round"/>
+            </svg>
+          </div>
+        </div>
+        <div>
+          <div class="flex items-center gap-2">
+            <h1 class="font-extrabold text-base sm:text-lg tracking-tight bg-gradient-to-r from-white via-cyan-200 to-indigo-300 bg-clip-text text-transparent">
+              OmniCare Hub
+            </h1>
+            <span class="text-[10px] px-2 py-0.5 rounded-full bg-indigo-500/20 text-indigo-300 border border-indigo-400/30 font-semibold">PRO</span>
+          </div>
+          <p class="text-[11px] sm:text-xs text-slate-400">Retail CRM (Voice &amp; Non-Voice) + Live Analytics</p>
+        </div>
+      </div>
+
+      <!-- Live DB Status Badge -->
+      <div id="dbBadge" class="flex items-center gap-2 text-xs px-3.5 py-1.5 rounded-full bg-amber-500/15 text-amber-300 border border-amber-400/30 font-medium">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+        <span>Connecting...</span>
+      </div>
+    </div>
+
+    <!-- Animated Tab Navigation -->
+    <div class="max-w-7xl mx-auto px-4 flex gap-2 overflow-x-auto pb-2.5 text-xs sm:text-sm">
+      <button onclick="switchTab('analytics')" id="tab-analytics" class="tab-btn px-4 py-2 rounded-xl font-semibold bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-lg shadow-indigo-500/25 whitespace-nowrap transition active:scale-95">
+        📊 Analytics Dashboard
+      </button>
+      <button onclick="switchTab('workspace')" id="tab-workspace" class="tab-btn px-4 py-2 rounded-xl font-semibold bg-slate-900/90 text-slate-300 border border-white/10 hover:bg-slate-800 whitespace-nowrap transition active:scale-95">
+        🎧 Voice &amp; Non-Voice Desk
+      </button>
+      <button onclick="switchTab('create')" id="tab-create" class="tab-btn px-4 py-2 rounded-xl font-semibold bg-slate-900/90 text-slate-300 border border-white/10 hover:bg-slate-800 whitespace-nowrap transition active:scale-95">
+        ➕ Log Ticket &amp; Insights
+      </button>
+    </div>
+  </header>
+
+  <main class="max-w-7xl mx-auto px-4 py-5 space-y-6">
+
+    <!-- SECTION 1: ANALYTICS DASHBOARD -->
+    <section id="sec-analytics" class="space-y-5">
+      <!-- Filter Bar -->
+      <div class="glass-card p-4 rounded-2xl flex flex-wrap gap-3 items-center justify-between anim-up">
+        <div>
+          <h2 class="font-bold text-white text-sm sm:text-base">Operations &amp; Retail KPI Overview</h2>
+          <p class="text-xs text-slate-400">Real-time insights streamed from Supabase PostgreSQL</p>
+        </div>
+        <div class="flex flex-wrap gap-2 w-full sm:w-auto">
+          <select id="filterProcess" onchange="renderAll()" class="text-xs sm:text-sm border border-white/15 rounded-xl px-3 py-2 bg-slate-900/90 text-slate-100 flex-1 sm:flex-none focus:outline-none focus:border-cyan-400">
+            <option value="All">All Processes (Voice + Non-Voice)</option>
+            <option value="Voice">Voice Process Only</option>
+            <option value="Non-Voice">Non-Voice Process Only</option>
+          </select>
+          <select id="filterRegion" onchange="renderAll()" class="text-xs sm:text-sm border border-white/15 rounded-xl px-3 py-2 bg-slate-900/90 text-slate-100 flex-1 sm:flex-none focus:outline-none focus:border-cyan-400">
+            <option value="All">All Regions</option>
+            <option value="South">South</option>
+            <option value="West">West</option>
+            <option value="North">North</option>
+            <option value="East">East</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- KPI Cards with Counter Motion -->
+      <div class="grid grid-cols-2 lg:grid-cols-5 gap-3 sm:gap-4">
+        <div class="glass-card p-4 rounded-2xl anim-up delay-1 relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-16 h-16 bg-indigo-500/10 rounded-bl-full"></div>
+          <p class="text-xs text-slate-400 font-medium">Total Tickets</p>
+          <p id="kpiTotal" class="text-2xl sm:text-3xl font-extrabold text-white mt-1">--</p>
+          <p class="text-[11px] text-cyan-400 mt-1 font-medium">● Live Cloud DB</p>
+        </div>
+        <div class="glass-card p-4 rounded-2xl anim-up delay-2 relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-16 h-16 bg-cyan-500/10 rounded-bl-full"></div>
+          <p class="text-xs text-slate-400 font-medium">Avg Handle Time</p>
+          <p id="kpiAht" class="text-2xl sm:text-3xl font-extrabold text-cyan-300 mt-1">--</p>
+          <p class="text-[11px] text-slate-400 mt-1">Minutes / Ticket</p>
+        </div>
+        <div class="glass-card p-4 rounded-2xl anim-up delay-3 relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-16 h-16 bg-rose-500/10 rounded-bl-full"></div>
+          <p class="text-xs text-slate-400 font-medium">SLA Breach Rate</p>
+          <p id="kpiSla" class="text-2xl sm:text-3xl font-extrabold text-rose-400 mt-1">--</p>
+          <p class="text-[11px] text-rose-300/80 mt-1">Target &lt; 15%</p>
+        </div>
+        <div class="glass-card p-4 rounded-2xl anim-up delay-4 relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-16 h-16 bg-emerald-500/10 rounded-bl-full"></div>
+          <p class="text-xs text-slate-400 font-medium">First Contact Res</p>
+          <p id="kpiFcr" class="text-2xl sm:text-3xl font-extrabold text-emerald-400 mt-1">--</p>
+          <p class="text-[11px] text-emerald-300/80 mt-1">One-touch FCR</p>
+        </div>
+        <div class="glass-card p-4 rounded-2xl anim-up delay-5 col-span-2 lg:col-span-1 relative overflow-hidden">
+          <div class="absolute top-0 right-0 w-16 h-16 bg-amber-500/10 rounded-bl-full"></div>
+          <p class="text-xs text-slate-400 font-medium">Avg CSAT Score</p>
+          <p id="kpiCsat" class="text-2xl sm:text-3xl font-extrabold text-amber-400 mt-1">--</p>
+          <p id="kpiRevenue" class="text-[11px] text-slate-400 mt-1">Orders: --</p>
+        </div>
+      </div>
+
+      <!-- Charts Row 1 -->
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <div class="glass-card p-4 rounded-2xl anim-up delay-2">
+          <h3 class="font-bold text-sm text-white mb-3 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-rose-400"></span> Channel-wise SLA Breach % (Voice vs Non-Voice)
+          </h3>
+          <div class="h-64"><canvas id="chartSla"></canvas></div>
+        </div>
+        <div class="glass-card p-4 rounded-2xl anim-up delay-3">
+          <h3 class="font-bold text-sm text-white mb-3 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-amber-400"></span> Delivery Delay Impact on Customer CSAT
+          </h3>
+          <div class="h-64"><canvas id="chartDelay"></canvas></div>
+        </div>
+      </div>
+
+      <!-- Charts Row 2 + Leaderboard -->
+      <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
+        <div class="glass-card p-4 rounded-2xl anim-up delay-3">
+          <h3 class="font-bold text-sm text-white mb-3 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-cyan-400"></span> Tickets by Category
+          </h3>
+          <div class="h-64"><canvas id="chartCat"></canvas></div>
+        </div>
+        <div class="glass-card p-4 rounded-2xl lg:col-span-2 overflow-x-auto anim-up delay-4">
+          <h3 class="font-bold text-sm text-white mb-3 flex items-center gap-2">
+            <span class="w-2 h-2 rounded-full bg-emerald-400"></span> Agent Performance Leaderboard (Live SQL Metrics)
+          </h3>
+          <table class="w-full text-left text-xs sm:text-sm">
+            <thead class="bg-slate-900/90 text-slate-400 uppercase text-[11px]">
+              <tr>
+                <th class="p-2.5 rounded-l-lg">Rank</th>
+                <th class="p-2.5">Agent</th>
+                <th class="p-2.5">Tickets</th>
+                <th class="p-2.5">Avg AHT</th>
+                <th class="p-2.5">FCR %</th>
+                <th class="p-2.5 rounded-r-lg">Avg CSAT</th>
+              </tr>
+            </thead>
+            <tbody id="agentTable" class="divide-y divide-white/5"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 2: VOICE & NON-VOICE AGENT WORKSPACE -->
+    <section id="sec-workspace" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-5 gap-4">
+        <!-- Ticket Queue -->
+        <div class="lg:col-span-3 glass-card p-4 rounded-2xl space-y-3 anim-up">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="font-bold text-sm sm:text-base text-white">Omni-Channel Ticket Queue <span class="text-xs font-normal text-cyan-400">(Tap a ticket)</span></h2>
+            <input id="searchTicket" oninput="renderQueue()" type="text" placeholder="Search ID, category, agent..." class="text-xs border border-white/15 rounded-xl px-3 py-2 bg-slate-900/90 text-white w-full sm:w-52 focus:outline-none focus:border-cyan-400" />
+          </div>
+          <div class="flex gap-2 flex-wrap text-xs">
+            <select id="queueChannel" onchange="renderQueue()" class="border border-white/15 rounded-xl px-3 py-1.5 bg-slate-900/90 text-slate-200">
+              <option value="All">All Channels</option>
+              <option value="Voice - Call">Voice - Call</option>
+              <option value="Non-Voice - Email">Non-Voice - Email</option>
+              <option value="Non-Voice - Chat">Non-Voice - Chat</option>
+              <option value="Non-Voice - WhatsApp">Non-Voice - WhatsApp</option>
+            </select>
+            <label class="flex items-center gap-1.5 px-3 py-1.5 bg-rose-500/15 text-rose-300 rounded-xl border border-rose-500/30 cursor-pointer">
+              <input type="checkbox" id="queueSlaOnly" onchange="renderQueue()" class="accent-rose-500" /> SLA Breached Only
+            </label>
+          </div>
+          <div class="overflow-x-auto max-h-[450px] overflow-y-auto rounded-xl border border-white/5">
+            <table class="w-full text-left text-xs">
+              <thead class="bg-slate-900 text-slate-400 sticky top-0">
+                <tr>
+                  <th class="p-2.5">ID</th>
+                  <th class="p-2.5">Channel</th>
+                  <th class="p-2.5">Category</th>
+                  <th class="p-2.5">Order (₹)</th>
+                  <th class="p-2.5">FCR</th>
+                  <th class="p-2.5">SLA</th>
+                </tr>
+              </thead>
+              <tbody id="queueBody" class="divide-y divide-white/5"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <!-- Smart SOP & Empathy Script Panel -->
+        <div class="lg:col-span-2 glass-card p-4 rounded-2xl space-y-4 anim-up delay-1">
+          <div class="border-b border-white/10 pb-2.5">
+            <h2 class="font-bold text-sm sm:text-base text-cyan-300">Smart Agent Script &amp; SOP Helper</h2>
+            <p id="selectedMeta" class="text-xs text-slate-400 mt-0.5">Select any ticket from the queue to load SOP</p>
+          </div>
+
+          <div class="space-y-3 text-xs">
+            <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-400/25">
+              <p class="font-bold text-indigo-300 mb-1">📞 Voice Process — Empathy Call Script:</p>
+              <p id="voiceScript" class="text-slate-300 leading-relaxed">Select a ticket to generate a personalized empathy &amp; resolution call script.</p>
+            </div>
+
+            <div class="p-3.5 rounded-xl bg-emerald-500/10 border border-emerald-400/25">
+              <div class="flex justify-between items-center mb-1.5">
+                <p class="font-bold text-emerald-300">💬 Non-Voice — Chat / Email Template:</p>
+                <button onclick="copyNonVoiceScript()" class="text-[11px] bg-emerald-500 hover:bg-emerald-400 text-slate-950 font-bold px-2.5 py-1 rounded-lg transition active:scale-95">Copy Reply</button>
+              </div>
+              <p id="nonVoiceScript" class="text-slate-300 leading-relaxed whitespace-pre-line">Select a ticket to generate a structured Email/Chat response template.</p>
+            </div>
+
+            <div id="resolveBox" class="hidden pt-3 border-t border-white/10 flex items-center justify-between gap-2">
+              <span class="text-xs text-slate-400">Mark First Contact Resolved?</span>
+              <button onclick="resolveSelectedTicket()" class="bg-gradient-to-r from-emerald-500 to-cyan-500 text-slate-950 px-4 py-2 rounded-xl font-bold shadow-lg shadow-emerald-500/20 hover:opacity-95 transition active:scale-95">
+                ✅ Resolve &amp; Save DB
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- SECTION 3: LOG NEW TICKET (CRUD) & INSIGHTS -->
+    <section id="sec-create" class="hidden space-y-5">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-5">
+        <form onsubmit="createNewTicket(event)" class="glass-card p-5 rounded-2xl space-y-3.5 text-xs sm:text-sm anim-up">
+          <h2 class="font-bold text-base text-white">➕ Log New Ticket (Live PostgreSQL Insert)</h2>
+          <div class="grid grid-cols-2 gap-3">
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Channel</label>
+              <select id="newChannel" class="w-full border border-white/15 rounded-xl p-2.5 bg-slate-900 text-white">
+                <option>Voice - Call</option>
+                <option>Non-Voice - Email</option>
+                <option>Non-Voice - Chat</option>
+                <option>Non-Voice - WhatsApp</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Category</label>
+              <select id="newCategory" class="w-full border border-white/15 rounded-xl p-2.5 bg-slate-900 text-white">
+                <option>Delivery Delay</option>
+                <option>Refund Request</option>
+                <option>Damaged Product</option>
+                <option>Order Tracking</option>
+                <option>Payment Issue</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Region</label>
+              <select id="newRegion" class="w-full border border-white/15 rounded-xl p-2.5 bg-slate-900 text-white">
+                <option>South</option><option>West</option><option>North</option><option>East</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Agent Name</label>
+              <select id="newAgent" class="w-full border border-white/15 rounded-xl p-2.5 bg-slate-900 text-white">
+                <option>Ananya S.</option><option>Karthik R.</option><option>Priya M.</option>
+                <option>Rahul V.</option><option>Sneha K.</option><option>Vikram D.</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Order Value (₹)</label>
+              <input id="newOrderVal" type="number" value="1499" min="100" required class="w-full border border-white/15 rounded-xl p-2.5 bg-slate-900 text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Delivery Delay (Days)</label>
+              <input id="newDelay" type="number" value="3" min="0" max="15" required class="w-full border border-white/15 rounded-xl p-2.5 bg-slate-900 text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">Handle Time (Mins)</label>
+              <input id="newAht" type="number" step="0.1" value="6.5" min="1" required class="w-full border border-white/15 rounded-xl p-2.5 bg-slate-900 text-white" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-400 mb-1">CSAT Score (1-5)</label>
+              <input id="newCsat" type="number" value="4" min="1" max="5" required class="w-full border border-white/15 rounded-xl p-2.5 bg-slate-900 text-white" />
+            </div>
+          </div>
+          <button type="submit" class="w-full bg-gradient-to-r from-indigo-600 to-cyan-600 hover:opacity-95 text-white font-bold py-3 rounded-xl shadow-lg shadow-indigo-500/25 transition active:scale-95">
+            Save Ticket to Supabase Cloud DB
+          </button>
+        </form>
+
+        <!-- Executive Insights -->
+        <div class="glass-card p-5 rounded-2xl space-y-3 anim-up delay-1">
+          <h2 class="font-bold text-base text-white">💡 Data-Driven Business Insights &amp; Recommendations</h2>
+          <div class="space-y-3 text-xs sm:text-sm">
+            <div class="p-3.5 rounded-xl bg-rose-500/10 border border-rose-400/25">
+              <p class="font-bold text-rose-300">1. Weekend Non-Voice Email Bottleneck (87.5% SLA Breach)</p>
+              <p class="text-slate-300 mt-1">Weekend Email SLA breach spikes to 87.5% vs 23.6% on Weekdays. <b class="text-white">Action:</b> Deploy automated order-tracking replies &amp; shift 20% chat bandwidth to weekend email triage.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-amber-500/10 border border-amber-400/25">
+              <p class="font-bold text-amber-300">2. Retail Delivery Delay (4+ Days) Crashes CSAT</p>
+              <p class="text-slate-300 mt-1">Orders delayed 4+ days drop CSAT below 3.0 and increase repeat-order churn risk. <b class="text-white">Action:</b> Trigger proactive WhatsApp alerts &amp; ₹100 goodwill coupon at Day 3.</p>
+            </div>
+            <div class="p-3.5 rounded-xl bg-indigo-500/10 border border-indigo-400/25">
+              <p class="font-bold text-indigo-300">3. First Contact Resolution (FCR) Gap in Refunds</p>
+              <p class="text-slate-300 mt-1">Damaged Product &amp; Refund tickets show lower FCR (~62%) vs Order Tracking (~86%). <b class="text-white">Action:</b> Empower L1 agents with instant micro-refund approval up to ₹1,000.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <!-- Animated Toast Container -->
+  <div id="toastBox" class="fixed bottom-5 right-5 z-50 hidden">
+    <div id="toastInner" class="toast-anim px-4 py-3 rounded-2xl bg-slate-900/95 border border-cyan-400/40 text-white text-xs sm:text-sm font-semibold shadow-2xl flex items-center gap-2 backdrop-blur-xl"></div>
+  </div>
+
+  <script>
+    Chart.defaults.color = '#94a3b8';
+    Chart.defaults.borderColor = 'rgba(148, 163, 184, 0.12)';
+
+    let sbClient = null;
+    let allTickets = [];
+    let selectedTicket = null;
+    let charts = {};
+    let animFrames = {};
+
+    function esc(str) {
+      return String(str ?? '').replace(/[&<>"']/g, m => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[m]));
+    }
+
+    function showToast(msg, isErr = false) {
+      const box = document.getElementById('toastBox');
+      const inner = document.getElementById('toastInner');
+      inner.className = isErr
+        ? 'toast-anim px-4 py-3 rounded-2xl bg-rose-950/95 border border-rose-400/40 text-rose-200 text-xs sm:text-sm font-semibold shadow-2xl flex items-center gap-2 backdrop-blur-xl'
+        : 'toast-anim px-4 py-3 rounded-2xl bg-slate-900/95 border border-emerald-400/40 text-emerald-200 text-xs sm:text-sm font-semibold shadow-2xl flex items-center gap-2 backdrop-blur-xl';
+      inner.textContent = msg;
+      box.classList.remove('hidden');
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => box.classList.add('hidden'), 3200);
+    }
+
+    function animateNum(elId, target, decimals = 0, suffix = '', isLocale = false) {
+      const el = document.getElementById(elId);
+      if (animFrames[elId]) cancelAnimationFrame(animFrames[elId]);
+      const start = performance.now();
+      const duration = 650;
+      function tick(now) {
+        const p = Math.min((now - start) / duration, 1);
+        const ease = 1 - Math.pow(1 - p, 3);
+        const val = target * ease;
+        el.textContent = (isLocale ? Math.round(val).toLocaleString() : val.toFixed(decimals)) + suffix;
+        if (p < 1) animFrames[elId] = requestAnimationFrame(tick);
+      }
+      animFrames[elId] = requestAnimationFrame(tick);
+    }
+
+    function setBadge(ok, msg) {
+      const el = document.getElementById('dbBadge');
+      el.innerHTML = ok
+        ? `<span class="w-2 h-2 rounded-full bg-emerald-400 animate-pulse"></span><span>${esc(msg)}</span>`
+        : `<span class="w-2 h-2 rounded-full bg-rose-400"></span><span>${esc(msg)}</span>`;
+      el.className = ok
+        ? 'flex items-center gap-2 text-xs px-3.5 py-1.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-400/30 font-medium'
+        : 'flex items-center gap-2 text-xs px-3.5 py-1.5 rounded-full bg-rose-500/15 text-rose-300 border border-rose-400/30 font-medium';
+    }
+
+    function switchTab(tab) {
+      ['analytics', 'workspace', 'create'].forEach(t => {
+        const sec = document.getElementById('sec-' + t);
+        sec.classList.toggle('hidden', t !== tab);
+        const btn = document.getElementById('tab-' + t);
+        btn.className = t === tab
+          ? 'tab-btn px-4 py-2 rounded-xl font-semibold bg-gradient-to-r from-indigo-600 to-cyan-600 text-white shadow-lg shadow-indigo-500/25 whitespace-nowrap transition active:scale-95'
+          : 'tab-btn px-4 py-2 rounded-xl font-semibold bg-slate-900/90 text-slate-300 border border-white/10 hover:bg-slate-800 whitespace-nowrap transition active:scale-95';
+      });
+    }
+
+    async function initApp() {
+      if (!SUPABASE_KEY || SUPABASE_KEY.includes('PASTE_YOUR')) {
+        setBadge(false, '⚠ Paste Supabase Key in index.html');
+        return;
+      }
+      sbClient = window.supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+      await loadTickets();
+    }
+
+    async function loadTickets() {
+      try {
+        const [r1, r2] = await Promise.all([
+          sbClient.from('support_tickets').select('*').range(0, 999),
+          sbClient.from('support_tickets').select('*').range(1000, 1999)
+        ]);
+        if (r1.error) throw r1.error;
+        allTickets = [...(r1.data || []), ...(r2.data || [])];
+        allTickets.sort((a, b) => {
+          const na = parseInt(String(a.ticket_id).replace(/\D/g, '')) || 0;
+          const nb = parseInt(String(b.ticket_id).replace(/\D/g, '')) || 0;
+          return nb - na;
+        });
+        setBadge(true, `Live Supabase DB (${allTickets.length} Tickets)`);
+        renderAll();
+      } catch (err) {
+        console.error(err);
+        setBadge(false, 'DB Error — Check API Key');
+      }
+    }
+
+    function getFiltered() {
+      const p = document.getElementById('filterProcess').value;
+      const r = document.getElementById('filterRegion').value;
+      return allTickets.filter(t => (p === 'All' || t.process_type === p) && (r === 'All' || t.region === r));
+    }
+
+    function renderAll() {
+      const data = getFiltered();
+      const total = data.length || 1;
+      const avgAht = data.reduce((s, t) => s + Number(t.aht_mins || 0), 0) / total;
+      const slaBreach = (data.filter(t => Number(t.sla_breached) === 1).length / total) * 100;
+      const fcrPct = (data.filter(t => t.fcr_resolved === 'Yes').length / total) * 100;
+      const avgCsat = data.reduce((s, t) => s + Number(t.csat_score || 0), 0) / total;
+      const totalRev = data.reduce((s, t) => s + Number(t.order_value_inr || 0), 0);
+
+      animateNum('kpiTotal', data.length, 0, '', true);
+      animateNum('kpiAht', avgAht, 1, 'm');
+      animateNum('kpiSla', slaBreach, 1, '%');
+      animateNum('kpiFcr', fcrPct, 1, '%');
+      animateNum('kpiCsat', avgCsat, 2, ' / 5');
+      document.getElementById('kpiRevenue').textContent = 'Orders: ₹' + Math.round(totalRev).toLocaleString('en-IN');
+
+      renderCharts(data);
+      renderAgentTable(data);
+      renderQueue();
+    }
+
+    function renderCharts(data) {
+      const chMap = {};
+      data.forEach(t => {
+        if (!chMap[t.channel]) chMap[t.channel] = { total: 0, breach: 0 };
+        chMap[t.channel].total++;
+        if (Number(t.sla_breached) === 1) chMap[t.channel].breach++;
+      });
+      const chLabels = Object.keys(chMap);
+      const chVals = chLabels.map(k => +((chMap[k].breach / chMap[k].total) * 100).toFixed(1));
+
+      if (charts.sla) charts.sla.destroy();
+      charts.sla = new Chart(document.getElementById('chartSla'), {
+        type: 'bar',
+        data: { labels: chLabels, datasets: [{ label: 'SLA Breach %', data: chVals, backgroundColor: ['#818cf8','#fb7185','#34d399','#fbbf24'], borderRadius: 10 }] },
+        options: { responsive: true, maintainAspectRatio: false, animation: { duration: 900, easing: 'easeOutQuart' }, plugins: { legend: { display: false } } }
+      });
+
+      const buckets = { '0-1 Day (On-Time)': [], '2-3 Days': [], '4+ Days (High Delay)': [] };
+      data.forEach(t => {
+        const d = Number(t.delivery_delay_days || 0);
+        if (d >= 4) buckets['4+ Days (High Delay)'].push(Number(t.csat_score));
+        else if (d >= 2) buckets['2-3 Days'].push(Number(t.csat_score));
+        else buckets['0-1 Day (On-Time)'].push(Number(t.csat_score));
+      });
+      const dLabels = Object.keys(buckets);
+      const dVals = dLabels.map(k => buckets[k].length ? +(buckets[k].reduce((a,b)=>a+b,0)/buckets[k].length).toFixed(2) : 0);
+
+      if (charts.delay) charts.delay.destroy();
+      charts.delay = new Chart(document.getElementById('chartDelay'), {
+        type: 'bar',
+        data: { labels: dLabels, datasets: [{ label: 'Avg CSAT (1-5)', data: dVals, backgroundColor: ['#34d399','#fbbf24','#fb7185'], borderRadius: 10 }] },
+        options: { responsive: true, maintainAspectRatio: false, animation: { duration: 900, easing: 'easeOutQuart' }, scales: { y: { min: 0, max: 5 } }, plugins: { legend: { display: false } } }
+      });
+
+      const catMap = {};
+      data.forEach(t => { catMap[t.category] = (catMap[t.category] || 0) + 1; });
+      if (charts.cat) charts.cat.destroy();
+      charts.cat = new Chart(document.getElementById('chartCat'), {
+        type: 'doughnut',
+        data: { labels: Object.keys(catMap), datasets: [{ data: Object.values(catMap), borderWidth: 0, backgroundColor: ['#818cf8','#f472b6','#fbbf24','#34d399','#38bdf8'] }] },
+        options: { responsive: true, maintainAspectRatio: false, cutout: '65%', animation: { duration: 950, easing: 'easeOutQuart' }, plugins: { legend: { position: 'bottom', labels: { boxWidth: 10, padding: 12, font: { size: 11 } } } } }
+      });
+    }
+
+    function renderAgentTable(data) {
+      const ag = {};
+      data.forEach(t => {
+        if (!ag[t.agent_name]) ag[t.agent_name] = { count: 0, aht: 0, csat: 0, fcr: 0 };
+        ag[t.agent_name].count++;
+        ag[t.agent_name].aht += Number(t.aht_mins || 0);
+        ag[t.agent_name].csat += Number(t.csat_score || 0);
+        if (t.fcr_resolved === 'Yes') ag[t.agent_name].fcr++;
+      });
+      const list = Object.entries(ag).map(([name, v]) => ({
+        name, count: v.count,
+        aht: (v.aht / v.count).toFixed(1),
+        fcr: ((v.fcr / v.count) * 100).toFixed(0),
+        csat: (v.csat / v.count).toFixed(2)
+      })).sort((a, b) => b.csat - a.csat);
+
+      document.getElementById('agentTable').innerHTML = list.map((a, i) => `
+        <tr class="hover:bg-white/5 transition">
+          <td class="p-2.5 font-bold text-cyan-400">#${i + 1}</td>
+          <td class="p-2.5 font-semibold text-white">${esc(a.name)}</td>
+          <td class="p-2.5 text-slate-300">${a.count}</td>
+          <td class="p-2.5 text-slate-300">${a.aht}m</td>
+          <td class="p-2.5 text-emerald-400 font-medium">${a.fcr}%</td>
+          <td class="p-2.5 font-bold text-amber-400">⭐ ${a.csat}</td>
+        </tr>
+      `).join('');
+    }
+
+    function renderQueue() {
+      const q = document.getElementById('searchTicket').value.toLowerCase();
+      const ch = document.getElementById('queueChannel').value;
+      const slaOnly = document.getElementById('queueSlaOnly').checked;
+
+      const filtered = allTickets.filter(t => {
+        const matchText = !q || `${t.ticket_id} ${t.category} ${t.agent_name} ${t.region}`.toLowerCase().includes(q);
+        const matchCh = ch === 'All' || t.channel === ch;
+        const matchSla = !slaOnly || Number(t.sla_breached) === 1;
+        return matchText && matchCh && matchSla;
+      }).slice(0, 60);
+
+      document.getElementById('queueBody').innerHTML = filtered.map(t => `
+        <tr onclick="selectTicket('${esc(t.ticket_id)}')" class="cursor-pointer hover:bg-cyan-500/10 transition">
+          <td class="p-2.5 font-bold text-cyan-300">${esc(t.ticket_id)}</td>
+          <td class="p-2.5 text-slate-300">${esc(t.channel)}</td>
+          <td class="p-2.5 text-slate-200">${esc(t.category)}</td>
+          <td class="p-2.5 text-slate-300">₹${Math.round(t.order_value_inr)}</td>
+          <td class="p-2.5">${t.fcr_resolved === 'Yes' ? '<span class="text-emerald-400 font-bold">Yes</span>' : '<span class="text-amber-400">No</span>'}</td>
+          <td class="p-2.5">${Number(t.sla_breached) === 1 ? '<span class="px-2 py-0.5 bg-rose-500/20 text-rose-300 border border-rose-500/30 rounded-md font-semibold">Breach</span>' : '<span class="px-2 py-0.5 bg-emerald-500/20 text-emerald-300 rounded-md">OK</span>'}</td>
+        </tr>
+      `).join('');
+    }
+
+    function selectTicket(id) {
+      selectedTicket = allTickets.find(t => t.ticket_id === id);
+      if (!selectedTicket) return;
+      const t = selectedTicket;
+      document.getElementById('selectedMeta').textContent = `${t.ticket_id} | ${t.channel} | ${t.category} | Order ₹${Math.round(t.order_value_inr)} | Delay: ${t.delivery_delay_days}d`;
+
+      const scripts = {
+        'Delivery Delay': {
+          voice: `"Hello! Thank you for calling OmniCare. I see your order (${t.ticket_id}, worth ₹${Math.round(t.order_value_inr)}) has been delayed by ${t.delivery_delay_days} days. I sincerely apologize for the inconvenience—I am prioritizing your shipment with our ${t.region} courier hub right now and ensuring delivery within 24 hours."`,
+          nonvoice: `Hi Customer,\n\nThank you for reaching out regarding Ticket ${t.ticket_id}. We apologize for the ${t.delivery_delay_days}-day delay on your ₹${Math.round(t.order_value_inr)} order. We have escalated this to our ${t.region} logistics team on high priority and will share live tracking updates shortly.\n\nWarm regards,\n${t.agent_name} | OmniCare Support`
+        },
+        'Refund Request': {
+          voice: `"Hello! I completely understand your concern regarding the refund for ${t.ticket_id} (₹${Math.round(t.order_value_inr)}). I have verified your order details and am initiating an instant refund to your original payment method—it will reflect within 2–3 business days."`,
+          nonvoice: `Hi Customer,\n\nWe have processed your refund request for Ticket ${t.ticket_id} (Amount: ₹${Math.round(t.order_value_inr)}). The amount will be credited back to your original payment source within 2–3 business days.\n\nRegards,\n${t.agent_name} | OmniCare Support`
+        },
+        'Damaged Product': {
+          voice: `"I am truly sorry that your product arrived damaged (${t.ticket_id}). Your satisfaction is our top priority—I can schedule a free express replacement pickup today itself, or issue an immediate full refund of ₹${Math.round(t.order_value_inr)}. Which works better for you?"`,
+          nonvoice: `Hi Customer,\n\nWe sincerely apologize that your item arrived damaged (Ticket ${t.ticket_id}). We have arranged a free reverse pickup and priority replacement for your ₹${Math.round(t.order_value_inr)} order.\n\nRegards,\n${t.agent_name} | OmniCare Support`
+        }
+      };
+      const fallback = {
+        voice: `"Thank you for contacting OmniCare regarding ${t.category} (${t.ticket_id}). I have pulled up your ₹${Math.round(t.order_value_inr)} order in ${t.region} region and I am resolving this for you right away on this call."`,
+        nonvoice: `Hi Customer,\n\nThank you for contacting OmniCare regarding ${t.category} (Ticket ${t.ticket_id}). Our team has reviewed your ₹${Math.round(t.order_value_inr)} order and resolved the query.\n\nBest regards,\n${t.agent_name} | OmniCare Support`
+      };
+
+      const chosen = scripts[t.category] || fallback;
+      document.getElementById('voiceScript').textContent = chosen.voice;
+      document.getElementById('nonVoiceScript').textContent = chosen.nonvoice;
+      document.getElementById('resolveBox').classList.remove('hidden');
+      showToast(`Loaded SOP for ${t.ticket_id}`);
+    }
+
+    function copyNonVoiceScript() {
+      const txt = document.getElementById('nonVoiceScript').textContent;
+      navigator.clipboard.writeText(txt);
+      showToast('📋 Non-Voice Reply Copied!');
+    }
+
+    async function resolveSelectedTicket() {
+      if (!selectedTicket || !sbClient) return;
+      const { error } = await sbClient
+        .from('support_tickets')
+        .update({ fcr_resolved: 'Yes', csat_score: 5 })
+        .eq('ticket_id', selectedTicket.ticket_id);
+      if (error) { showToast('Update Error: ' + error.message, true); return; }
+      selectedTicket.fcr_resolved = 'Yes';
+      selectedTicket.csat_score = 5;
+      renderAll();
+      showToast(`✅ ${selectedTicket.ticket_id} updated in Live DB!`);
+    }
+
+    async function createNewTicket(e) {
+      e.preventDefault();
+      if (!sbClient) { showToast('Database not connected!', true); return; }
+      const ch = document.getElementById('newChannel').value;
+      const aht = parseFloat(document.getElementById('newAht').value);
+      const limit = ch.includes('Call') ? 10.0 : (ch.includes('Email') ? 14.0 : 8.0);
+      const maxId = allTickets.reduce((m, t) => Math.max(m, parseInt(String(t.ticket_id).replace(/\D/g, '')) || 1000), 2200);
+
+      const newRow = {
+        ticket_id: 'TKT-' + (maxId + 1),
+        channel: ch,
+        process_type: ch.startsWith('Voice') ? 'Voice' : 'Non-Voice',
+        category: document.getElementById('newCategory').value,
+        region: document.getElementById('newRegion').value,
+        agent_name: document.getElementById('newAgent').value,
+        day_type: 'Weekday',
+        order_value_inr: parseFloat(document.getElementById('newOrderVal').value),
+        delivery_delay_days: parseInt(document.getElementById('newDelay').value),
+        aht_mins: aht,
+        sla_limit_mins: limit,
+        sla_breached: aht > limit ? 1 : 0,
+        fcr_resolved: 'Yes',
+        csat_score: parseInt(document.getElementById('newCsat').value)
+      };
+
+      const { error } = await sbClient.from('support_tickets').insert([newRow]);
+      if (error) { showToast('Error: ' + error.message, true); return; }
+      allTickets.unshift(newRow);
+      renderAll();
+      showToast(`🚀 ${newRow.ticket_id} saved to Supabase Cloud DB!`);
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
